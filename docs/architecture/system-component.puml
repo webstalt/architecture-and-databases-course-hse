@@ -8,6 +8,7 @@ HIDE_STEREOTYPE()
 
 Container(web, "Веб-приложение", "Web", "Интерфейс оформления заказа")
 System_Ext(delivery, "Яндекс Доставка", "Внешний сервис\nДоставка")
+System_Ext(images, "Сайт «Буше» (bushe.ru)", "Текущий источник изображений (в будущем — объектное хранилище S3)")
 
 Container_Boundary(backend, "Backend Bushe") {
     Component(api, "API", "Контроллер", "Принимает запросы веб-приложения")
@@ -16,13 +17,13 @@ Container_Boundary(backend, "Backend Bushe") {
 }
 ContainerDb(orders_db, "БД заказов", "БД", "Заказы и их статусы")
 ContainerDb(catalog_db, "БД каталога", "БД", "Товары и категории")
-ContainerDb(files, "Файловое хранилище", "S3", "Изображения товаров")
 
 Rel(web, api, "Отправляет запросы", "HTTPS")
 Rel(api, orders, "Передаёт запросы")
 Rel(orders, orders_db, "Читает и сохраняет заказы")
-Rel(orders, catalog_db, "Получает товары")
-Rel(orders, files, "Получает изображения")
+Rel(orders, catalog_db, "Получает товары и поле image_url")
+Rel(api, web, "Возвращает image_url в ответе каталога", "JSON / HTTPS")
+Rel(web, images, "Сейчас загружает изображения по image_url", "HTTPS")
 Rel(orders, delivery_module, "Запрашивает доставку")
 Rel(delivery_module, delivery, "Отправляет заявку", "API по HTTPS")
 

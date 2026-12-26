@@ -2,8 +2,6 @@
 
 Python API для каталога и заказов с самовывозом. Работают `GET /health`, `GET /categories`, `GET /products`, `GET /products/{productId}`, `GET /cafes` и `POST /orders`. Таблицы PostgreSQL описаны обычным SQL в `db/schema.sql`.
 
-Текущий статус и следующие шаги: [PLAN.md](PLAN.md).
-
 ## Первоначальная настройка
 
 Нужны Python 3.11+ и Docker с Compose.
