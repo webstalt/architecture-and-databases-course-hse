@@ -1,0 +1,64 @@
+@startuml
+title Концептуальная модель «Буше»: самовывоз
+
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+class "Категория" as Category {
+  название
+}
+
+class "Товар" as Product {
+  название
+  описание и состав
+  цена
+  изображение
+}
+
+class "Кафе" as Cafe {
+  название и адрес
+  часовой пояс
+  часы работы
+}
+
+class "Остаток" as Stock {
+  доступное количество
+}
+
+class "Покупатель" as Customer {
+  имя
+  телефон
+}
+
+class "Заказ" as Order {
+  номер и статус
+  начало и конец интервала самовывоза
+  общая сумма
+}
+
+class "Позиция заказа" as OrderItem {
+  товар и его цена при заказе
+  количество и сумма позиции
+}
+
+Category "1" -- "0..*" Product : содержит
+Cafe "1" -- "0..*" Stock : учитывает
+Product "1" -- "0..*" Stock : имеет остаток в кафе
+Customer "1" -- "0..*" Order : оформляет
+Cafe "1" -- "0..*" Order : выдаёт
+Order "1" *-- "1..*" OrderItem : содержит
+Product "1" -- "0..*" OrderItem : выбран в
+
+note bottom of Customer
+  Пока нет отдельной учётной записи:
+  имя и телефон сохраняются в заказе.
+end note
+
+note bottom of Stock
+  Это отдельная запись для пары «кафе + товар»:
+  в ней хранится доступное количество.
+  У пары не бывает двух таких записей.
+end note
+
+@enduml

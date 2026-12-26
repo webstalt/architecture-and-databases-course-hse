@@ -1,0 +1,19 @@
+@startuml
+
+left to right direction
+!ROUNDED_STYLE=1
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.14.0/C4_Context.puml
+SHOW_PERSON_OUTLINE()
+HIDE_STEREOTYPE()
+
+Person(user, "Частные и корпоративные клиенты", "Хочет удобно заказать еду")
+
+System(bushe_app, "Bushe", "Сервис оформления и просмотра заказа")
+
+System_Ext(delivery, "Яндекс Доставка", "Внешний сервис\nДоставка")
+
+Rel(user, bushe_app, "Делает заказ")
+
+Rel(bushe_app, delivery, "После оформления заказа отправляет заявку на доставку")
+
+@enduml

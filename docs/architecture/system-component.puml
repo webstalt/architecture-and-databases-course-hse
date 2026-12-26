@@ -1,0 +1,29 @@
+@startuml
+left to right direction
+skinparam ranksep 5
+!ROUNDED_STYLE=1
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.14.0/C4_Component.puml
+SHOW_PERSON_OUTLINE()
+HIDE_STEREOTYPE()
+
+Container(web, "Веб-приложение", "Web", "Интерфейс оформления заказа")
+System_Ext(delivery, "Яндекс Доставка", "Внешний сервис\nДоставка")
+
+Container_Boundary(backend, "Backend Bushe") {
+    Component(api, "API", "Контроллер", "Принимает запросы веб-приложения")
+    Component(orders, "Модуль основной логики", "Сервис заказов", "Создаёт и обрабатывает заказы")
+    Component(delivery_module, "Модуль интеграции\nс доставкой", "Клиент API", "Обменивается данными с сервисом доставки")
+}
+ContainerDb(orders_db, "БД заказов", "БД", "Заказы и их статусы")
+ContainerDb(catalog_db, "БД каталога", "БД", "Товары и категории")
+ContainerDb(files, "Файловое хранилище", "S3", "Изображения товаров")
+
+Rel(web, api, "Отправляет запросы", "HTTPS")
+Rel(api, orders, "Передаёт запросы")
+Rel(orders, orders_db, "Читает и сохраняет заказы")
+Rel(orders, catalog_db, "Получает товары")
+Rel(orders, files, "Получает изображения")
+Rel(orders, delivery_module, "Запрашивает доставку")
+Rel(delivery_module, delivery, "Отправляет заявку", "API по HTTPS")
+
+@enduml

@@ -1,0 +1,19 @@
+[project]
+name = "bushe-api"
+version = "0.1.0"
+description = "API сервиса самовывоза Буше"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.30,<1",
+    "psycopg[binary]>=3.2,<4",
+    "pydantic-settings>=2.5,<3",
+]
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
