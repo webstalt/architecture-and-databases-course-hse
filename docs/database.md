@@ -1,12 +1,6 @@
 # База данных
 
-Таблицы PostgreSQL описаны в [`db/schema.sql`](../db/schema.sql) обычными командами `CREATE TABLE`. Приложение само не создаёт таблицы при запуске: SQL-файл выполняется один раз при настройке базы. Повторный запуск допустим благодаря `IF NOT EXISTS`, но для изменения существующих колонок потребуются отдельные команды `ALTER TABLE`.
-
-Если таблицы были созданы до добавления интервала самовывоза, выполните один раз [`db/upgrade_pickup_window.sql`](../db/upgrade_pickup_window.sql):
-
-```bash
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U bushe -d bushe < db/upgrade_pickup_window.sql
-```
+Таблицы PostgreSQL описаны в [`db/schema.sql`](../db/schema.sql) обычными командами `CREATE TABLE`. Приложение само не создаёт таблицы при запуске: актуальный SQL-файл выполняется один раз при настройке новой базы.
 
 ## Первое создание таблиц локально
 

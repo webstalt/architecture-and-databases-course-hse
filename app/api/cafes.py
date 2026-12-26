@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from psycopg import Connection
 from psycopg.rows import dict_row
 
+from app.cache import read_cache, write_cache
 from app.db.connection import get_db
 from app.schemas.cafes import CafeOut, CafesOut, OpeningHourOut
 
@@ -13,6 +14,9 @@ router = APIRouter(tags=["Кафе"])
 
 @router.get("/cafes", response_model=CafesOut)
 def get_cafes(db: Annotated[Connection, Depends(get_db)]) -> CafesOut:
+    cached = read_cache("cafes")
+    if cached is not None:
+        return CafesOut.model_validate(cached)
     with db.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
             "SELECT c.id, c.name, c.address, c.time_zone, "
@@ -43,5 +47,7 @@ def get_cafes(db: Annotated[Connection, Depends(get_db)]) -> CafesOut:
                     closes_at=row["closes_at"].strftime("%H:%M"),
                 )
             )
-    return CafesOut(items=list(cafes.values()))
+    result = CafesOut(items=list(cafes.values()))
+    write_cache("cafes", result.model_dump(mode="json", by_alias=True))
+    return result
 

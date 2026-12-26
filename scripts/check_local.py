@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 
 from app.config import get_settings
+from app.cache import clear_catalog_cache, redis_client
 
 
 BASE_URL = os.getenv("BUSHE_TEST_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -92,6 +93,10 @@ def main() -> None:
         raise SystemExit("Проверка допускает только локальную базу")
 
     run_id = uuid4().hex[:12]
+    client = redis_client()
+    rate_keys = list(client.scan_iter(match="rate:*:127.0.0.1"))
+    if rate_keys:
+        client.delete(*rate_keys)
     cafe_id = f"test-cafe-{run_id}"
     zone = ZoneInfo("Europe/Moscow")
     pickup_day = datetime.now(zone).date() + timedelta(days=1)
@@ -101,6 +106,7 @@ def main() -> None:
     closed_end = datetime(pickup_day.year, pickup_day.month, pickup_day.day, 23, tzinfo=zone).isoformat()
 
     try:
+        clear_catalog_cache()
         with psycopg.connect(get_settings().database_url) as db:
             with db.cursor() as cursor:
                 cursor.execute(
@@ -126,6 +132,20 @@ def main() -> None:
         assert "post" in spec["paths"]["/orders"]
         print("OK: /docs и схема Swagger доступны")
 
+        cart = expect("POST", "/cart-sessions", 201)
+        session_id = cart["sessionId"]
+        assert cart["items"] == [] and cart["expiresInSeconds"] == 86400
+        updated_cart = expect(
+            "PUT", f"/cart-sessions/{session_id}", 200,
+            body={"cafeId": cafe_id, "items": [{"productId": PRODUCT_MAIN, "quantity": 2}]},
+        )
+        assert updated_cart["items"][0]["quantity"] == 2
+        loaded_cart = expect("GET", f"/cart-sessions/{session_id}", 200)
+        assert loaded_cart["cafeId"] == cafe_id and loaded_cart["items"] == updated_cart["items"]
+        expect("DELETE", f"/cart-sessions/{session_id}", 204)
+        expect("GET", f"/cart-sessions/{session_id}", 404, "CART_NOT_FOUND")
+        print("OK: корзина в Redis создаётся, обновляется, читается и удаляется")
+
         categories = expect("GET", "/categories", 200)
         assert any(item["categoryId"] == "cat-seed-eclairs" for item in categories["items"])
         all_products = expect("GET", "/products?page=1&pageSize=2", 200)
@@ -140,6 +160,8 @@ def main() -> None:
         assert detail["availability"]["availableQuantity"] == 2
         cafes = expect("GET", "/cafes", 200)
         assert any(cafe["cafeId"] == cafe_id for cafe in cafes["items"])
+        assert redis_client().ttl("catalog:cafes") > 0
+        assert redis_client().ttl("catalog:categories") > 0
         expect("GET", "/products/unknown-product", 404, "PRODUCT_NOT_FOUND")
         expect("GET", "/products?categoryId=unknown-category", 404, "CATEGORY_NOT_FOUND")
         expect("GET", "/products?cafeId=unknown-cafe", 404, "CAFE_NOT_FOUND")
@@ -194,6 +216,10 @@ def main() -> None:
         print("OK: откат транзакции; одновременные заказы дали 201 и 409, создан один заказ на последний товар")
     finally:
         cleanup(cafe_id)
+        clear_catalog_cache()
+        rate_keys = list(client.scan_iter(match="rate:*:127.0.0.1"))
+        if rate_keys:
+            client.delete(*rate_keys)
         print("Временные записи удалены")
 
 

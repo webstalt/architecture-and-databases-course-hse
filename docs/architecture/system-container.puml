@@ -1,22 +1,23 @@
 @startuml
 left to right direction
-
 !ROUNDED_STYLE=1
 !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.14.0/C4_Container.puml
-
 SHOW_PERSON_OUTLINE()
 HIDE_STEREOTYPE()
 
 Person(user, "Частные и корпоративные клиенты", "Хочет удобно заказать еду")
-System_Ext(delivery, "Яндекс Доставка", "Внешний сервис\nДоставка")
+System_Ext(delivery, "Яндекс Доставка (план)", "Будущая интеграция")
 
 System_Boundary(bushe, "Bushe") {
-    Container(web, "Веб-приложение", "Web", "Интерфейс для оформления заказа")
-    Container(backend, "Backend", "Server-side application", "Обрабатывает бизнес-логику, содержит сервисы и базы данных")
+    Container(web, "Веб-приложение", "Web (план)", "Интерфейс для оформления заказа")
+    Container(backend, "Backend", "FastAPI / Python", "Каталог, корзина и заказы с самовывозом")
+    ContainerDb(db, "PostgreSQL", "БД", "Товары, кафе, остатки и заказы")
+    ContainerDb(redis, "Redis", "Кэш и сессии", "Каталог на 60 секунд, корзины на 24 часа, счётчики запросов")
 }
 
 Rel(user, web, "Оформляет заказ")
 Rel(web, backend, "Отправляет запросы", "API / HTTPS")
-Rel(backend, delivery, "Отправляет заявку на доставку", "API / HTTPS")
-
+Rel(backend, db, "Читает и записывает постоянные данные", "SQL")
+Rel(backend, redis, "Кэширует каталог, хранит корзины и лимиты", "Redis protocol")
+Rel(backend, delivery, "В будущем отправляет заявку", "API / HTTPS")
 @enduml

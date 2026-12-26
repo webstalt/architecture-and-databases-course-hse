@@ -3,11 +3,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import JSONResponse
 
-from app.api import cafes, catalog, orders
+from app.api import cafes, cart, catalog, orders
 from app.errors import APIError, api_error_handler
+from app.protection import ProtectionMiddleware
 
 
 app = FastAPI(title="Буше API", version="0.1.0")
+app.add_middleware(ProtectionMiddleware)
 app.add_exception_handler(APIError, api_error_handler)
 
 
@@ -27,6 +29,7 @@ async def invalid_query_handler(request: Request, error: RequestValidationError)
 
 app.include_router(catalog.router)
 app.include_router(cafes.router)
+app.include_router(cart.router)
 app.include_router(orders.router)
 
 

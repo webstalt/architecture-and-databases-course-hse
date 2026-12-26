@@ -1,9 +1,12 @@
+import hashlib
+import json
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from psycopg import Connection
 from psycopg.rows import dict_row
 
+from app.cache import read_cache, write_cache
 from app.db.connection import get_db
 from app.errors import APIError
 from app.schemas.catalog import (
@@ -46,10 +49,15 @@ def _product(row: dict[str, Any], cafe_id: str | None) -> ProductOut:
 
 @router.get("/categories", response_model=CategoriesOut)
 def get_categories(db: Annotated[Connection, Depends(get_db)]) -> CategoriesOut:
+    cached = read_cache("categories")
+    if cached is not None:
+        return CategoriesOut.model_validate(cached)
     with db.cursor(row_factory=dict_row) as cursor:
         cursor.execute("SELECT id, name FROM categories ORDER BY name, id")
         rows = cursor.fetchall()
-    return CategoriesOut(items=[CategoryOut(category_id=row["id"], name=row["name"]) for row in rows])
+    result = CategoriesOut(items=[CategoryOut(category_id=row["id"], name=row["name"]) for row in rows])
+    write_cache("categories", result.model_dump(mode="json", by_alias=True))
+    return result
 
 
 @router.get("/products", response_model=ProductsOut)
@@ -76,6 +84,15 @@ def get_products(
         raise APIError(400, "INVALID_QUERY", "minPrice не может быть больше maxPrice")
     if in_stock is not None and cafe_id is None:
         raise APIError(400, "INVALID_QUERY", "Для inStock требуется cafeId")
+
+    # Остаток зависит от заказов, поэтому запросы с cafeId всегда читают PostgreSQL.
+    cache_key = None
+    if cafe_id is None:
+        fingerprint = json.dumps([category_id, q, min_price, max_price, page, page_size], ensure_ascii=False)
+        cache_key = "products:" + hashlib.sha256(fingerprint.encode()).hexdigest()
+        cached = read_cache(cache_key)
+        if cached is not None:
+            return ProductsOut.model_validate(cached)
 
     params: dict[str, Any] = {"cafe_id": cafe_id, "limit": page_size, "offset": (page - 1) * page_size}
     where = ["p.price >= %(min_price)s"]
@@ -114,7 +131,10 @@ def get_products(
         )
         rows = cursor.fetchall()
 
-    return ProductsOut(items=[_product(row, cafe_id) for row in rows], page=page, page_size=page_size, total_items=total)
+    result = ProductsOut(items=[_product(row, cafe_id) for row in rows], page=page, page_size=page_size, total_items=total)
+    if cache_key is not None:
+        write_cache(cache_key, result.model_dump(mode="json", by_alias=True))
+    return result
 
 
 @router.get("/products/{productId}", response_model=ProductDetailOut)
@@ -128,6 +148,11 @@ def get_product(
     if unknown:
         raise APIError(400, "INVALID_QUERY", f"Неизвестный параметр: {sorted(unknown)[0]}")
     _ensure_single_value(request, "cafeId")
+
+    if cafe_id is None:
+        cached = read_cache("product:" + productId)
+        if cached is not None:
+            return ProductDetailOut.model_validate(cached)
 
     with db.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
@@ -150,10 +175,13 @@ def get_product(
     nutrition_fields = ("energy_kcal", "protein_g", "fat_g", "carbs_g")
     nutrition = NutritionOut(**{field: row[field] for field in nutrition_fields}) if all(row[field] is not None for field in nutrition_fields) else None
     product = _product(row, cafe_id)
-    return ProductDetailOut(
+    result = ProductDetailOut(
         **product.model_dump(),
         description=row["description"],
         ingredients=row["ingredients"],
         nutrition_per_100g=nutrition,
     )
+    if cafe_id is None:
+        write_cache("product:" + productId, result.model_dump(mode="json", by_alias=True))
+    return result
 
