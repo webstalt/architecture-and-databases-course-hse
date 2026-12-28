@@ -90,8 +90,4 @@ note right of Cart
   Товар в ней не резервируется.
 end note
 
-legend bottom
-  Для пары «кафе + товар» существует не более одной записи об остатке.
-endlegend
-
 @enduml
