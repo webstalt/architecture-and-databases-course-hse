@@ -1,9 +1,19 @@
 @startuml
 title Концептуальная модель «Буше»: самовывоз
 
-left to right direction
+skinparam shadowing false
+skinparam classBackgroundColor #F1F6F9
+skinparam classBorderColor #31576E
+skinparam ArrowColor #31576E
+skinparam noteBackgroundColor #FFF6D6
+skinparam noteBorderColor #AA9159
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+hide circle
 skinparam classAttributeIconSize 0
-skinparam linetype ortho
+skinparam ranksep 56
+skinparam nodesep 65
+skinparam dpi 175
 
 class "Категория" as Category {
   название
@@ -32,8 +42,8 @@ class "Покупатель" as Customer {
 }
 
 class "Корзина" as Cart {
-  ID сессии
-  выбранное кафе (необязательно)
+  идентификатор сессии
+  выбранное кафе, если есть
   срок хранения
 }
 
@@ -43,21 +53,25 @@ class "Позиция корзины" as CartItem {
 }
 
 class "Заказ" as Order {
+  orderId — идентификатор заказа
   номер и статус
   начало и конец интервала самовывоза
   общая сумма
 }
 
 class "Позиция заказа" as OrderItem {
-  товар и его цена при заказе
+  товар и цена на момент заказа
   количество и сумма позиции
 }
 
+Category -[hidden]right- Cafe
+Cafe -[hidden]right- Customer
+CartItem -[hidden]right- Order
 Category "1" -- "0..*" Product : содержит
-Cafe "1" -- "0..*" Stock : учитывает
-Product "1" -- "0..*" Stock : имеет остаток в кафе
+Cafe "1" -down- "0..*" Stock : учитывает
+Product "1" -right- "0..*" Stock : имеет
 Customer ..> Cart : использует по ID сессии
-Cafe "0..1" -- "0..*" Cart : выбрано для самовывоза
+Cafe "0..1" -- "0..*" Cart : место самовывоза
 Cart "1" *-- "0..*" CartItem : содержит
 Product "1" -- "0..*" CartItem : выбран в
 Cart ..> Order : данные для оформления
@@ -66,21 +80,18 @@ Cafe "1" -- "0..*" Order : выдаёт
 Order "1" *-- "1..*" OrderItem : содержит
 Product "1" -- "0..*" OrderItem : выбран в
 
-note bottom of Customer
-  Пока нет отдельной учётной записи:
-  имя и телефон сохраняются в заказе.
-  Корзина доступна по ID сессии.
+note right of Customer
+  Имя и телефон хранятся в заказе.
+  Учётной записи нет.
 end note
 
-note bottom of Cart
-  Временный черновик на 24 часа, не резерв товара.
-  Цена и остаток проверяются при оформлении заказа.
+note right of Cart
+  Корзина хранится 24 часа.
+  Товар в ней не резервируется.
 end note
 
-note bottom of Stock
-  Это отдельная запись для пары «кафе + товар»:
-  в ней хранится доступное количество.
-  У пары не бывает двух таких записей.
-end note
+legend bottom
+  Для пары «кафе + товар» существует не более одной записи об остатке.
+endlegend
 
 @enduml
